@@ -1,0 +1,542 @@
+openapi: 3.0.3
+info:
+  title: API Prix Carburants France
+  version: 1.0.0
+  description: |
+    API REST + GraphQL pour le suivi des prix carburants en France.
+
+    **Workflow de test Swagger :**
+    1. `POST /auth/register` pour créer un compte (le 1er utilisateur devient admin).
+    2. `POST /auth/login` pour obtenir un JWT.
+    3. Cliquer sur **Authorize** et saisir `Bearer <token>`.
+    4. Tester les endpoints protégés.
+
+    **Initialisation BDD :** `npm run import:init` (villes + stations + tarifs open data).
+
+    **GraphQL :** ouvrir `/graphql` (GraphiQL). Les requêtes POST nécessitent le header `Authorization: Bearer <token>`.
+servers:
+  - url: http://localhost:3000
+paths:
+  /auth/register:
+    post:
+      summary: Inscription utilisateur
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+            example:
+              email: user@example.com
+              password: secret123
+      responses:
+        "201":
+          description: Compte créé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserCreated"
+        "409":
+          description: Email déjà utilisé
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /auth/login:
+    post:
+      summary: Connexion utilisateur
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+            example:
+              email: user@example.com
+              password: secret123
+      responses:
+        "200":
+          description: JWT retourné
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Identifiants invalides
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /stations/nearby:
+    get:
+      summary: Stations proches d'une ville
+      description: Retourne les stations dans un rayon (10 km par défaut).
+      tags: [Stations]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: ville
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Paris
+        - name: distanceKm
+          in: query
+          required: false
+          schema:
+            type: number
+            default: 10
+      responses:
+        "200":
+          description: Liste des stations triées par distance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NearbyStation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Ville introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /stations/details:
+    get:
+      summary: Détail d'une station + fluctuations
+      tags: [Stations]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: idStation
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: dateDebPeriode
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: dateFinPeriode
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Détails station avec historique et fluctuations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StationDetails"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Station introuvable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /stats/prices:
+    get:
+      summary: Moyennes et fluctuations nationales / départementales
+      tags: [Stats]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: dateDebPeriode
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: dateFinPeriode
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Statistiques agrégées par type de carburant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AggregatedPriceStats"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /consumptions:
+    get:
+      summary: Liste des consommations de l'utilisateur connecté
+      tags: [Consumptions]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Entrées de consommation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Consumption"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      summary: Ajouter un suivi de consommation
+      tags: [Consumptions]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConsumptionInput"
+            example:
+              vehicleName: Clio
+              kilometers: 450
+              liters: 32
+              totalPrice: 58.5
+              filledAt: "2026-01-15T10:00:00.000Z"
+      responses:
+        "201":
+          description: Entrée créée
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Consumption"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /consumptions/stats:
+    get:
+      summary: Stats de consommation du véhicule
+      description: Sans dates, retourne toutes les entrées. Avec dates, filtre la période.
+      tags: [Consumptions]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: dateDebPeriode
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: dateFinPeriode
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Statistiques de consommation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConsumptionStats"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /admin/users:
+    get:
+      summary: Liste des utilisateurs (admin uniquement)
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Liste des comptes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/consumptions:
+    get:
+      summary: Toutes les consommations (admin uniquement)
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Toutes les entrées de consommation
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Consumption"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /graphql:
+    post:
+      summary: Exécuter une requête GraphQL
+      description: |
+        Endpoint GraphQL (POST). Interface GraphiQL sur GET `/graphql`.
+
+        Exemples de requêtes :
+        - `{ cities(name: "Paris") { name latitude longitude } }`
+        - `{ nearbyStations(ville: "Lyon", distanceKm: 10) { distanceKm station { stationId address fuelPrices { fuelType price } } } }`
+        - `{ priceStats(dateDebPeriode: "2026-01-01", dateFinPeriode: "2026-12-31") { national { fuelType average fluctuation } } }`
+        - `mutation { createConsumption(vehicleName: "Clio", kilometers: 300, liters: 20, totalPrice: 36, filledAt: "2026-06-01") { id } }`
+      tags: [GraphQL]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query:
+                  type: string
+                variables:
+                  type: object
+            example:
+              query: "{ stations(cityName: \"Paris\") { id stationId fuelPrices { fuelType price measuredAt } } }"
+      responses:
+        "200":
+          description: Résultat GraphQL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                  errors:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Token obtenu via POST /auth/login"
+  responses:
+    Unauthorized:
+      description: Authentification requise ou token invalide
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Droits insuffisants (rôle admin requis)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        text:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+    RegisterInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+    UserCreated:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+    ConsumptionInput:
+      type: object
+      required: [vehicleName, kilometers, liters, totalPrice, filledAt]
+      properties:
+        vehicleName:
+          type: string
+        kilometers:
+          type: number
+        liters:
+          type: number
+        totalPrice:
+          type: number
+        filledAt:
+          type: string
+          format: date-time
+    Consumption:
+      type: object
+      properties:
+        id:
+          type: integer
+        vehicleName:
+          type: string
+        kilometers:
+          type: number
+        liters:
+          type: number
+        totalPrice:
+          type: number
+        filledAt:
+          type: string
+          format: date-time
+        UserId:
+          type: integer
+    ConsumptionStats:
+      type: object
+      properties:
+        count:
+          type: integer
+        totalKm:
+          type: number
+        totalLiters:
+          type: number
+        totalPrice:
+          type: number
+        litersPer100Km:
+          type: number
+        averagePricePerLiter:
+          type: number
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Consumption"
+    Station:
+      type: object
+      properties:
+        id:
+          type: integer
+        stationId:
+          type: string
+        cityName:
+          type: string
+        address:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        departmentCode:
+          type: string
+    NearbyStation:
+      type: object
+      properties:
+        distanceKm:
+          type: number
+        station:
+          $ref: "#/components/schemas/Station"
+    PriceFluctuation:
+      type: object
+      properties:
+        fuelType:
+          type: string
+        min:
+          type: number
+        max:
+          type: number
+        variation:
+          type: number
+        average:
+          type: number
+    StationDetails:
+      type: object
+      properties:
+        station:
+          $ref: "#/components/schemas/Station"
+        fluctuation:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceFluctuation"
+        prices:
+          type: array
+          items:
+            type: object
+            properties:
+              fuelType:
+                type: string
+              price:
+                type: number
+              measuredAt:
+                type: string
+                format: date-time
+    PriceStats:
+      type: object
+      properties:
+        fuelType:
+          type: string
+        min:
+          type: number
+        max:
+          type: number
+        average:
+          type: number
+        fluctuation:
+          type: number
+    DepartmentPriceStats:
+      type: object
+      properties:
+        departmentCode:
+          type: string
+        fuels:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceStats"
+    AggregatedPriceStats:
+      type: object
+      properties:
+        national:
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceStats"
+        department:
+          type: array
+          items:
+            $ref: "#/components/schemas/DepartmentPriceStats"

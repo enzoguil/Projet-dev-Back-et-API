@@ -1,0 +1,48 @@
+{
+  "name": "cours_m1_26",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --import tsx --test ./src/tests/unit/**/*.test.ts ./src/tests/integration/**/*.test.ts",
+    "build": "tsc",
+    "start": "npx tsx ./src/index.ts",
+    "start:prod": "node dist/index.js",
+    "import:cities": "npx tsx ./src/scripts/import-cities.ts",
+    "import:stations": "npx tsx ./src/scripts/import-stations.ts",
+    "import:prices": "npx tsx ./src/scripts/import-prices.ts",
+    "import:init": "npm run import:cities && npm run import:stations && npm run import:prices",
+    "import:daily": "npm run import:init"
+  },
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@hono/node-server": "^1.19.11",
+    "adm-zip": "^0.5.17",
+    "bcryptjs": "^3.0.2",
+    "express": "^5.2.1",
+    "express-graphql": "^0.12.0",
+    "graphql": "^15.3.0",
+    "hono": "^4.12.8",
+    "jose": "^6.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.22.3",
+    "sequelize": "^6.37.8",
+    "swagger-ui-express": "^5.0.1",
+    "yamljs": "^0.3.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/express": "^5.0.6",
+    "@types/graphql": "^14.2.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^25.5.0",
+    "@types/swagger-ui-express": "^4.1.8",
+    "@types/yamljs": "^0.2.34",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}

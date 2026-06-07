@@ -1,0 +1,57 @@
+@host = http://localhost:3000
+@email = {{$dotenv REST_EMAIL}}
+@password = {{$dotenv REST_PASSWORD}}
+@token = {{$dotenv REST_TOKEN}}
+
+### Register
+
+POST {{host}}/capitaine/register
+Content-Type: application/json
+
+{
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "{{email}}",
+    "password": "{{password}}"
+}
+
+### Login
+
+POST {{host}}/capitaine/login
+Content-Type: application/json
+
+{
+    "email": "{{email}}",
+    "password": "{{password}}"
+}
+
+### Get all bateaux
+
+GET {{host}}/bateau
+Authorization: Bearer {{token}}
+
+### Create a bateau
+
+POST {{host}}/bateau
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Get one bateau
+
+GET {{host}}/bateau/1
+Authorization: Bearer {{token}}
+
+### Update a bateau
+
+PUT {{host}}/bateau/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}
+
+### Delete a bateau
+
+DELETE {{host}}/bateau/1
+Authorization: Bearer {{token}}

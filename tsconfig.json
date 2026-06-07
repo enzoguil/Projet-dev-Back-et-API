@@ -1,0 +1,28 @@
+{
+    "compilerOptions": {
+        "target": "es2020",
+        "module": "nodenext",
+        "lib": [
+            "es2022"
+        ],
+        "declaration": true,
+        "outDir": "dist",
+        "rootDir": "src",
+        "strict": true,
+        "noImplicitAny": true,
+        "moduleResolution": "nodenext",
+        "esModuleInterop": true,
+        "resolveJsonModule": true,
+        "skipLibCheck": true,
+        "allowJs": true,
+        "checkJs": true,
+        "verbatimModuleSyntax": true,
+        "noUncheckedIndexedAccess": true
+    },
+    "include": [
+        "src/**/*"
+    ],
+    "exclude": [
+        "src/tests/**"
+    ]
+}
